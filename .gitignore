@@ -23,6 +23,9 @@ dna/
 reports/
 research/*.json
 .env
+local-data/
+*.sqlite3*
+*.csv
 .venv/
 venv/
 

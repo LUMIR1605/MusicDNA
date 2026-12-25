@@ -121,7 +121,7 @@ if tk is not None:
             self._closing = False
             self._workspace_path: Path | None = None
             self.source = tk.StringVar()
-            self.status = tk.StringVar(value="Paste a supported link or choose a local audio file to begin.")
+            self.status = tk.StringVar(value="Choose a local audio file to begin.")
             self.result = tk.StringVar(value="")
             self.publication = tk.StringVar(value=publication_status_label())
 
@@ -140,7 +140,7 @@ if tk is not None:
             title.pack(anchor="w")
             subtitle = tk.Label(
                 self,
-                text="Paste one link supported by yt-dlp, or choose a local WAV, MP3, FLAC, M4A, OGG, OPUS, WEBM, or MP4 file.",
+                text="Choose a local WAV, MP3, FLAC, M4A, OGG, OPUS, WEBM, or MP4 file.",
                 font=("Segoe UI", 10),
                 fg="#b7c9d8",
                 bg="#101820",
@@ -196,7 +196,7 @@ if tk is not None:
                 padx=14,
                 pady=6,
             )
-            self.publish_button.pack(anchor="w")
+            self.publish_button.configure(state="disabled")
             tk.Label(
                 self,
                 textvariable=self.publication,
@@ -404,7 +404,7 @@ if tk is not None:
             self._running = False
             self.start_button.configure(state="normal")
             self.file_button.configure(state="normal")
-            self.publish_button.configure(state="normal")
+            self.publish_button.configure(state="disabled")
             self.status.set("MusicDNA could not finish the job.")
             self._append_progress(f"Error: {message}")
             log_message = f"Diagnostic log: {log_path}"
@@ -456,7 +456,7 @@ if tk is not None:
             self._running = False
             self.start_button.configure(state="normal")
             self.file_button.configure(state="normal")
-            self.publish_button.configure(state="normal")
+            self.publish_button.configure(state="disabled")
             self.status.set("Analysis complete")
             self._refresh_publication_status()
             self._set_workspace_controls(result.workspace_path)
@@ -480,7 +480,7 @@ if tk is not None:
             self._running = False
             self.start_button.configure(state="normal")
             self.file_button.configure(state="normal")
-            self.publish_button.configure(state="normal")
+            self.publish_button.configure(state="disabled")
             self._refresh_publication_status()
             self.result.set(
                 f"Published: {len(result.published)}. Already published: {len(result.already_published)}."

@@ -1,4 +1,4 @@
-"""Private, retryable publication of completed MusicDNA analyses."""
+"""Legacy publication helpers. The research repository must be treated as public."""
 
 from __future__ import annotations
 
@@ -444,101 +444,10 @@ def publish_pending_results(
     progress: Callable[[str], None] = print,
     root: Path | None = None,
 ) -> PublicationResult:
-    """Publish every matchable completed analysis, without rerunning analysis or downloads."""
-
-    config = load_publication_config(root)
-    records, incomplete, unmatched = discover_completed_analyses(root)
-    result = PublicationResult(incomplete=incomplete, unmatched=unmatched)
-    if not config["enabled"]:
-        result.disabled = True
-        progress("Publication disabled.")
-        return result
-
-    state = _load_publication_state(root)
-    if not records:
-        _save_publication_state(state, root)
-        return result
-    try:
-        workspace = _prepare_repository(config, root)
-    except (PublicationError, RuntimeCapabilityError):
-        for record in records:
-            _mark_track(state, record.video_id, "failed")
-            result.failed.append(record.video_id)
-        _save_publication_state(state, root)
-        progress("Publication failed. Completed analyses remain local and can be retried.")
-        return result
-
-    changed: list[tuple[str, str]] = []
-    transaction = _PackageTransaction(workspace)
-    for record in records:
-        try:
-            directory, fingerprint, unchanged = _write_package(workspace, record, transaction)
-        except (OSError, TypeError, ValueError, PublicationError):
-            try:
-                transaction.rollback()
-            except PublicationError:
-                pass
-            for affected in records:
-                _mark_track(state, affected.video_id, "failed")
-                if affected.video_id not in result.failed:
-                    result.failed.append(affected.video_id)
-            _save_publication_state(state, root)
-            progress("Publication package preparation failed. Completed analyses remain local and can be retried.")
-            return result
-        if unchanged:
-            remote_fingerprint = _remote_package_fingerprint(workspace, config["branch"], directory)
-            if remote_fingerprint == fingerprint:
-                _mark_track(state, record.video_id, "published", remote_fingerprint)
-                result.already_published.append(record.video_id)
-                progress(f"Already published: {record.video_id}")
-            else:
-                _mark_track(state, record.video_id, "failed")
-                result.failed.append(record.video_id)
-                progress(f"Publication needs retry: {record.video_id}")
-        else:
-            changed.append((record.video_id, fingerprint))
-            progress(f"Prepared for publication: {record.video_id}")
-
-    if changed:
-        try:
-            _run_git(["add", "--", "analyses"], workspace)
-            transaction.staged = True
-            if _run_git(["status", "--porcelain", "--", "analyses"], workspace).strip():
-                _run_git(["commit", "-m", f"Publish MusicDNA analyses: {', '.join(video_id for video_id, _ in changed)}"], workspace)
-                transaction.committed = True
-                _run_git(["push", "origin", config["branch"]], workspace)
-            else:
-                raise PublicationError("MusicDNA could not stage generated publication files.")
-            for video_id, fingerprint in changed:
-                _mark_track(state, video_id, "published", fingerprint)
-                result.published.append(video_id)
-                progress(f"Published: {video_id}")
-        except PublicationError:
-            if not transaction.committed:
-                try:
-                    transaction.rollback()
-                except PublicationError:
-                    pass
-            for video_id, _ in changed:
-                _mark_track(state, video_id, "failed")
-                result.failed.append(video_id)
-            progress("Publication failed. Completed analyses remain local and can be retried.")
-
-    _save_publication_state(state, root)
-    return result
+    """Reject automatic and manual publication in this build."""
+    raise PublicationError("Local only")
 
 
 def publication_status_label(root: Path | None = None) -> str:
-    """Return one launcher-safe, user-visible publication status."""
-
-    config = load_publication_config(root)
-    if not config["enabled"]:
-        return "Publication disabled"
-    state = _load_publication_state(root)
-    statuses = [entry.get("status") for entry in state["tracks"].values() if isinstance(entry, dict)]
-    if "failed" in statuses:
-        return "Publication failed"
-    records, incomplete, unmatched = discover_completed_analyses(root)
-    if incomplete or unmatched or any(state["tracks"].get(record.video_id, {}).get("status") != "published" for record in records):
-        return "Pending publication"
-    return "Publication enabled"
+    """Report local status without scanning prior records."""
+    return "Local only"
