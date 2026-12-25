@@ -139,20 +139,6 @@ def _find_content_duplicate(items: dict[str, Any], source_id: str, digest: str) 
     return None
 
 
-def _publish_completed_analyses(progress: Callable[[str], None]) -> None:
-    """Publish after local completion without allowing publication to invalidate analysis."""
-
-    try:
-        publication = publish_pending_results(progress)
-    except PublicationError:
-        progress("Publication failed. Completed analyses remain local and can be retried.")
-        return
-    if publication.failed:
-        progress("Publication failed. Completed analyses remain local and can be retried.")
-    elif publication.published:
-        progress("Publication completed.")
-
-
 def _create_report_workspace(
     source_id: str,
     metadata: dict[str, Any],
@@ -195,7 +181,7 @@ def _normalize_source(source: AudioSource, source_id: str) -> Path:
 
 
 def ingest(value: str, progress: Callable[[str], None] = print) -> IngestionResult:
-    """Detect a source, prepare WAV, then run the existing analysis and publishing flow."""
+    """Detect a source, prepare WAV, then run the local analysis."""
 
     try:
         source = parse_audio_source(value)
@@ -212,7 +198,6 @@ def ingest(value: str, progress: Callable[[str], None] = print) -> IngestionResu
         if completed:
             progress("Duplicate detected: this source has already been processed.")
             workspace_path = _create_report_workspace(source_id, existing["metadata"], completed.dna_path, progress)
-            _publish_completed_analyses(progress)
             return IngestionResult(
                 completed.video_id,
                 completed.status,
@@ -287,5 +272,4 @@ def ingest(value: str, progress: Callable[[str], None] = print) -> IngestionResu
     _save_state(state_path, state)
     progress("Completed.")
     workspace_path = _create_report_workspace(source_id, metadata, dna_path, progress)
-    _publish_completed_analyses(progress)
     return IngestionResult(source_id, "completed", metadata["title"], sample_path, dna_path, report_path, workspace_path)

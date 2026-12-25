@@ -56,19 +56,17 @@ def youtube_video_id(url: str) -> str | None:
 
 
 def parse_audio_source(value: str) -> AudioSource:
-    """Recognize one supported http(s) URL or one supported local media file."""
+    """Accept only local media."""
 
     source = value.strip()
     if not source:
-        raise SourceError("Provide a supported URL or an audio/video file path.")
-
-    parsed = urlparse(source)
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
-        return AudioSource("url", source, youtube_video_id(source) or _stable_id("url", source))
+        raise SourceError("Choose a local file.")
 
     path = Path(source).expanduser()
+    if "://" in source or source.replace(chr(92), "/").startswith("//") or path.drive.startswith(chr(92)):
+        raise SourceError("Local files only.")
     if not path.is_file():
-        raise SourceError("The source is neither a complete http(s) URL nor an existing local file.")
+        raise SourceError("Choose an existing local file.")
     if path.suffix.lower() not in SUPPORTED_AUDIO_EXTENSIONS:
         formats = ", ".join(extension.removeprefix(".").upper() for extension in sorted(SUPPORTED_AUDIO_EXTENSIONS))
         raise SourceError(f"Unsupported local file format. Supported formats: {formats}.")
@@ -187,6 +185,7 @@ def normalize_audio(source_path: Path, destination: Path, source_id: str) -> Pat
         "-hide_banner",
         "-loglevel",
         "error",
+        "-protocol_whitelist", "file",
         "-i",
         str(input_path),
         "-vn",
